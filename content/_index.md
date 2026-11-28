@@ -528,6 +528,31 @@ Bluestein on POWER9 against v0.48.0 (source: go-fft#190):
 | POWER9 (ppc64le) | 4,099 | no change |
 | POWER9 (ppc64le) | 10,007 | -0.4% |
 
+### 512-bit radix-10 and radix-12 middle passes on Zen 4 (v0.49.1)
+
+v0.49.1 is a PATCH release ([go-fft#193](https://github.com/go-fft/fft/pull/193)),
+built on go-asmgen v0.30.0. On a Zen 4 with AVX-512, the twiddled radix-10 and
+radix-12 middle passes of the default (FMA) plans run four points per ZMM
+register without the spill of the AVX2 radix-12 kernel. The output is
+bit-identical to the AVX2 FMA kernels for both radices and both directions.
+Only Zen 4 takes the path (Cascade Lake is unmeasured); 1,000 and 1,440
+points have no such pass and are unchanged, also when they run after a plan
+that does. The kernels zero Z16 to Z31 before they return: `VZEROUPPER` leaves
+those registers dirty, and a first build made the code that followed in the
+same process 1.3 to 1.9% slower. Ryzen 9 7950X, 25 interleaved rounds, median
+time per call against v0.49.0 (source: go-fft#193):
+
+| n | `Plan.FFT` | `Plan.IFFT` |
+|--:|--:|--:|
+| 1,080 | -11.2% | -9.2% |
+| 1,920 | -7.6% | -7.1% |
+| 2,160 | -6.8% | -6.4% |
+| 1,000 and 1,440 | no change | no change |
+
+One pass against its AVX2 twin takes 0.73 (radix 10, 1,080 points), 0.80
+(radix 12, 1,920) and 0.79 (radix 12, 2,160) of the time. The error stays at
+0.126 to 0.162 of the bound (1.5).
+
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
 An audio codec holds its samples and coefficients in `float32`, and a float32
