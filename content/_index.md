@@ -553,6 +553,18 @@ One pass against its AVX2 twin takes 0.73 (radix 10, 1,080 points), 0.80
 (radix 12, 1,920) and 0.79 (radix 12, 2,160) of the time. The error stays at
 0.126 to 0.162 of the bound (1.5).
 
+### The fused AVX-512 kernels zero Z16 to Z31 (v0.49.2)
+
+v0.49.2 is a PATCH release ([go-fft#194](https://github.com/go-fft/fft/pull/194)),
+bit-identical. The fused AVX-512 kernels (256, 1,024 and 2,048 points in
+complex128, and 128 to 8,192 points in complex64 except 64) now zero Z16 to
+Z31 before `VZEROUPPER`, which leaves those registers dirty (the trap of
+v0.49.1). The kernels' own speed is flat on a Zen 4 and on a Cascade Lake. On a
+Zen 4, a 256-bit plan run right after a fused kernel in the same process is
+about 1.1 to 1.2% faster (1,440 points, an independent re-measure); not
+confirmed on Cascade Lake. v0.49.3 changes tooling only (`go generate` moves
+every generated `.s` file).
+
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
 An audio codec holds its samples and coefficients in `float32`, and a float32
