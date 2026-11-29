@@ -609,6 +609,40 @@ time): 1,080 from 1.111 to 1.062, 1,920 from 1.051 to 0.973 (now faster than
 FFTW), 2,160 from 1.117 to 1.007 (parity). The real transforms of 2,160 and
 3,840 points run through the complex plans of 1,080 and 1,920 points.
 
+### A 512-bit radix-6 pass: 1,080 now faster than FFTW AVX-512 (v0.52.0)
+
+v0.52.0 is a MINOR release ([go-fft#200](https://github.com/go-fft/fft/pull/200)),
+built on go-asmgen v0.32.0, whose `Pass512` gains radix 6 (twiddled, Z0 to Z15
+only). On a Zen 4 with AVX-512, the default (FMA) plan of 1,080 points is now
+15·6·12: the new 512-bit radix-6 pass replaces the two 256-bit radix-3 passes of
+v0.51.0 (15·3·3·8), which took 39% of that plan. The default bits of 1,080 change
+on Zen 4 (still within the stated error bound), and so do the real transforms
+through it. `Exact` and `NoFMA` plans are unchanged (same bits, same speed), and
+so is every other CPU. Independently measured on a Ryzen 9 7950X, one pinned
+core; the ratio is the time of v0.51.0 over the time of v0.52.0:
+
+| Transform | Ratio |
+|:--|--:|
+| `Plan.FFT` 1,080 | 1.098× |
+| `Plan.IFFT` 1,080 | 1.100× |
+| `RealPlan.RFFT` 2,160 | 1.081× |
+
+The other lengths are unchanged within rebuild noise (2,048 at 0.991, 1,440 at
+0.998; noise range 0.995 to 1.009).
+
+Against FFTW 3.3.10's AVX-512 build, in the same session (60 runs, FFTW median
+1,090.5 ns, plan `t1fv_9_avx512` · `t2fv_10_avx512` · `n1fv_12_avx2`), go-fft
+takes 0.94 times FFTW's time at 1,080 points, and wins 20 of 20 rounds. 1,080 was
+the last of the four composite lengths of this campaign still behind FFTW's
+AVX-512 build; all four are now at parity or ahead (go-fft time over FFTW time):
+
+| Length | go-fft / FFTW |
+|--:|--:|
+| 1,080 | 0.94 |
+| 1,920 | 0.973 |
+| 1,440 | ≈ 1.0 |
+| 2,160 | 1.007 |
+
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
 An audio codec holds its samples and coefficients in `float32`, and a float32
