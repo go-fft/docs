@@ -565,6 +565,24 @@ about 1.1 to 1.2% faster (1,440 points, an independent re-measure); not
 confirmed on Cascade Lake. v0.49.3 changes tooling only (`go generate` moves
 every generated `.s` file).
 
+### Complex 1,440 takes the 512-bit passes on Zen 4 (v0.50.0)
+
+v0.50.0 is a MINOR release ([go-fft#196](https://github.com/go-fft/fft/pull/196)):
+on a Zen 4 with AVX-512, the default (FMA) plans of complex128 1,440 points are
+factored 12·10·12 instead of 3·3·8·20, so the radix-12 and radix-10 passes take
+the 512-bit kernels of v0.49.1. The default bits of 1,440 change on Zen 4 (error
+0.12 of the c2c bound 1.5). `Exact` and `NoFMA` plans keep the same
+factorization and bits; every other length and every other CPU is unchanged.
+Independently measured on a Ryzen 9 7950X:
+
+| Transform | Before | After | Change |
+|:--|--:|--:|--:|
+| `Plan.FFT` 1,440 | 1,591.9 ns | 1,368.9 ns | 1.163× faster |
+| `Plan.IFFT` 1,440 | | | 1.148× faster |
+| `RealPlan.RFFT` 2,880 | | | 1.110× faster |
+
+That is parity with FFTW 3.3.10's AVX-512 build (1,360.8 ns), not below it.
+
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
 An audio codec holds its samples and coefficients in `float32`, and a float32
