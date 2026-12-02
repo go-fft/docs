@@ -31,7 +31,7 @@ jobs:
       # change what runs. Renovate updates the digest and the comment together.
       - uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3.3.0
         with:
-          hugo-version: "0.170.1"
+          hugo-version: "0.171.0"
           extended: true
 
       - uses: actions/configure-pages@v6
