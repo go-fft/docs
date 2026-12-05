@@ -643,6 +643,36 @@ AVX-512 build; all four are now at parity or ahead (go-fft time over FFTW time):
 | 1,440 | ≈ 1.0 |
 | 2,160 | 1.007 |
 
+### Fused 64- and 128-point kernels: both now faster than FFTW (v0.53.0)
+
+v0.53.0 is a MINOR release ([go-fft#203](https://github.com/go-fft/fft/pull/203)).
+On a Zen 4 with AVX-512, complex128 transforms of 64 and 128 points now run one
+straight-line, fused 512-bit kernel each (generated like the 256-point one, points
+held in zmm registers between the two passes). At v0.52.0 these were the last
+power-of-two lengths behind both FFTW 3.3.10 builds. Default and FMA plans only:
+`Exact` and `NoFMA` plans and every other CPU are unchanged (same bits, same
+speed). The default bits of 64 and 128 change on Zen 4, within the stated error
+bound: the worst error of an impulse response against the double-double DFT is
+1.54e-16 at 64 points and 2.7e-16 at 128 (cap 2e-15). Measured on a Ryzen 9 7950X,
+one pinned core, 10 interleaved rounds of fresh processes, median ns of
+`Plan.FFT` (core 5):
+
+| n | v0.52.0 | v0.53.0 | FFTW AVX2 | FFTW AVX-512 | over AVX2 | over AVX-512 |
+|--:|--:|--:|--:|--:|--:|--:|
+| 64 | 39.9 | 24.1 | 37.6 | 35.4 | 0.64 | 0.68 |
+| 128 | 84.2 | 61.7 | 78.8 | 66.3 | 0.78 | 0.93 |
+
+256, 512 and 1,024 points are unchanged within noise (under 1%).
+
+Every path that executes a default plan of 64 or 128 points takes the kernels and
+changes bits with them on Zen 4, each within its own stated bound: the real
+transforms of 128 and 256 points (their half-length plan), the fused DCT-II/III of
+128 points, the DCT-IV and MDCT whose half-length plan has 64 or 128 points, the
+Bluestein and Rader plans whose convolution has 64 or 128 points, and the lines a
+`PlanN` gathers one by one. The contiguous rows and the strips of a `PlanN` keep
+their passes. Only the 1-D transforms were timed. Details in
+[`docs/perf-history.md`](https://github.com/go-fft/fft/blob/v0.53.0/docs/perf-history.md).
+
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
 An audio codec holds its samples and coefficients in `float32`, and a float32
