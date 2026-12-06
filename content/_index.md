@@ -649,9 +649,10 @@ v0.53.0 is a MINOR release ([go-fft#203](https://github.com/go-fft/fft/pull/203)
 On a Zen 4 with AVX-512, complex128 transforms of 64 and 128 points now run one
 straight-line, fused 512-bit kernel each (generated like the 256-point one, points
 held in zmm registers between the two passes, 28 of 32 vectors at 128). At v0.52.0
-both lengths were behind both FFTW 3.3.10 builds (512 points was too; v0.54.0 below moves it ahead of FFTW's AVX-512 build). Default and
-FMA plans only: `Exact` and `NoFMA` plans and every other CPU keep their passes
-and their bits. The default bits of 64 and 128 change on Zen 4, within the stated error
+both lengths were behind both FFTW 3.3.10 builds (512 points was too; v0.54.0
+below moves it ahead of FFTW's AVX-512 build). Default and FMA plans only:
+`Exact` and `NoFMA` plans and every other CPU keep their passes and their bits.
+The default bits of 64 and 128 change on Zen 4, within the stated error
 bound: the worst error of an impulse response against the double-double DFT is
 1.54e-16 at 64 points and 2.7e-16 at 128 (cap 2e-15). Measured on a Ryzen 9 7950X,
 one pinned core, 10 interleaved rounds of fresh processes, median ns of
@@ -684,8 +685,9 @@ FFTW 3.3.10's AVX-512 build. Default and FMA plans only: `Exact` and `NoFMA`
 plans and every other CPU keep their 8·8·8 passes and their bits. The default
 bits of 512 points change on Zen 4, within the stated error bound: worst relative
 RMS error 1.93e-16 (bound 3e-15), worst impulse error 3.24e-16 (cap 2e-15),
-against the double-double DFT. Measured on a Ryzen 9 7950X, one pinned core, 12
-interleaved rounds of fresh processes, median ns of `Plan.FFT`:
+against the double-double DFT. Measured on a Ryzen 9 7950X, each process pinned
+to one core, cores 5 and 7 alternating, 12 interleaved rounds of fresh
+processes, median ns of `Plan.FFT`:
 
 | n | v0.53.1 | v0.54.0 | FFTW AVX2 | FFTW AVX-512 | over v0.53.1 | over AVX2 | over AVX-512 |
 |--:|--:|--:|--:|--:|--:|--:|--:|
