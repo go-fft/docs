@@ -649,9 +649,10 @@ v0.53.0 is a MINOR release ([go-fft#203](https://github.com/go-fft/fft/pull/203)
 On a Zen 4 with AVX-512, complex128 transforms of 64 and 128 points now run one
 straight-line, fused 512-bit kernel each (generated like the 256-point one, points
 held in zmm registers between the two passes, 28 of 32 vectors at 128). At v0.52.0
-both lengths were behind both FFTW 3.3.10 builds (512 points still is). Default and
-FMA plans only: `Exact` and `NoFMA` plans and every other CPU keep their passes
-and their bits. The default bits of 64 and 128 change on Zen 4, within the stated error
+both lengths were behind both FFTW 3.3.10 builds (512 points was too; v0.54.0
+below moves it ahead of FFTW's AVX-512 build). Default and FMA plans only:
+`Exact` and `NoFMA` plans and every other CPU keep their passes and their bits.
+The default bits of 64 and 128 change on Zen 4, within the stated error
 bound: the worst error of an impulse response against the double-double DFT is
 1.54e-16 at 64 points and 2.7e-16 at 128 (cap 2e-15). Measured on a Ryzen 9 7950X,
 one pinned core, 10 interleaved rounds of fresh processes, median ns of
@@ -672,6 +673,42 @@ Bluestein and Rader plans whose convolution has 64 or 128 points, and the lines 
 `PlanN` gathers one by one. The contiguous rows and the strips of a `PlanN` keep
 their passes. Only the 1-D transforms were timed. Details in
 [`docs/perf-history.md`](https://github.com/go-fft/fft/blob/v0.53.0/docs/perf-history.md).
+
+### A fused 16×32 kernel for 512 points: faster than FFTW (v0.54.0)
+
+v0.54.0 is a MINOR release ([go-fft#205](https://github.com/go-fft/fft/pull/205)).
+On a Zen 4 with AVX-512, a complex128 transform of 512 points now runs one
+generated AVX-512 kernel: a 16-point DFT pass with the twiddles folded in, a 4×4
+transpose into a frame, then a 32-point DFT pass with contiguous stores, reached
+from `Plan.execute` in one call. At v0.53.1 512 points stood at 1.12 times
+FFTW 3.3.10's AVX-512 build. Default and FMA plans only: `Exact` and `NoFMA`
+plans and every other CPU keep their 8·8·8 passes and their bits. The default
+bits of 512 points change on Zen 4, within the stated error bound: worst relative
+RMS error 1.93e-16 (bound 3e-15), worst impulse error 3.24e-16 (cap 2e-15),
+against the double-double DFT. Measured on a Ryzen 9 7950X, each process pinned
+to one core, cores 5 and 7 alternating, 12 interleaved rounds of fresh
+processes, median ns of `Plan.FFT`:
+
+| n | v0.53.1 | v0.54.0 | FFTW AVX2 | FFTW AVX-512 | over v0.53.1 | over AVX2 | over AVX-512 |
+|--:|--:|--:|--:|--:|--:|--:|--:|
+| 512 | 354.2 | 307.2 | 344.9 | 314.9 | 0.867 | 0.891 | 0.976 |
+
+An independent re-measure (12 ABBA rounds, A/A within 0.006 of 1), head over
+v0.53.1: FFT 512 0.871 (0.974× FFTW AVX-512, 0.897× AVX2), RFFT 1,024 0.916
+(0.977× AVX-512), `PlanN` 512×512 0.951 (still 1.036× FFTW AVX-512), DCT-IV
+1,024 0.908, MDCT 2,048 0.929. The 8×512, 512×8 and 4×4×512 `PlanN`,
+`RealPlan2` 512×512, FFT 256 and 1,024 and `Plan32` 512 are unchanged within noise.
+
+Every path that executes a default plan of 512 points takes the kernel and
+changes bits with it on Zen 4, each within its own bound: the real transform of
+1,024 points, DCT-I 513, DCT-II/III/IV 1,024, MDCT 2,048, the length-512 axes of
+a `PlanN`, `RealPlan2` 512×512 and 1,024×1,024, and the 20 Bluestein lengths
+whose convolution is 512 points (226 to 230, 232, 233, 235 to 239, 244, 246 to 249
+and 253 to 255; read from the plans, not timed). A Rader plan cannot reach it.
+Only the 1-D complex transform and the `PlanN` rows have tests that name the
+route; the kernel was not measured on another CPU, so the gate stays Zen 4 only.
+Details in
+[`docs/perf-history.md`](https://github.com/go-fft/fft/blob/v0.54.0/docs/perf-history.md).
 
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
