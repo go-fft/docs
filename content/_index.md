@@ -710,6 +710,45 @@ route; the kernel was not measured on another CPU, so the gate stays Zen 4 only.
 Details in
 [`docs/perf-history.md`](https://github.com/go-fft/fft/blob/v0.54.0/docs/perf-history.md).
 
+### Complex 1,296 takes two 512-bit radix-6 passes on Zen 4 (v0.55.0)
+
+v0.55.0 is a MINOR release ([go-fft#206](https://github.com/go-fft/fft/pull/206),
+plus a test-only fix, [go-fft#207](https://github.com/go-fft/fft/pull/207)).
+On a Zen 4 with AVX-512, the FMA plan of a complex128 transform of 1,296 points
+is now 6·6·3·12 instead of 3·3·3·4·12: the two radix-6 passes run on the
+existing 512-bit radix-6 kernel, the radix-3 pass and the radix-12 last pass stay
+at 256 bits. No kernel is new. The real transform of 2,592 points uses the
+same half-length plan and moves with it. `Exact` and `NoFMA` plans and every
+other CPU keep their plans and their bits. The bits of the FMA plan of 1,296
+points change on Zen 4, within the stated error bound: worst error ratio 0.158 of
+the 1.5 bound, against the double-double DFT. Every path that executes that plan
+takes the route and changes bits with it, each within its own bound, for example
+the complex half of the real transform of 2,592 points.
+
+Re-measured on a Ryzen 9 7950X by an independent reviewer (fresh processes,
+interleaved ABBA rounds, cores 5 and 7 pinned, both FFTW 3.3.10 builds rebuilt
+from source). Speed-up over v0.54.0 is v0.54.0's time divided by v0.55.0's; the
+FFTW columns are go-fft's time divided by FFTW's, as in the tables above, so
+below 1 is faster than FFTW:
+
+| transform | v0.55.0 speed-up over v0.54.0 | over FFTW AVX2 | over FFTW AVX-512 |
+|:--|--:|--:|--:|
+| `Plan.FFT` 1,296 | 1.088–1.092 | 0.78–0.80 | 1.006–1.041 |
+| `Plan.IFFT` 1,296 | 1.072–1.088 | 0.92 | 1.085–1.129 |
+| RFFT 2,592 | 1.066–1.072 | 0.86 | 0.953–0.957 |
+
+FFTW's own time drifts by about ±0.03 between runs. `Plan.FFT` 1,296 stays within
+1–4 % of FFTW's AVX-512 build (still above it, a residual gap of 0.8 % to 2.9 %
+in go-fft/fft pull 206); `Plan.IFFT` 1,296 is still behind it (1.085–1.129).
+RFFT 2,592 is between parity and about 4.5 % faster (0.953–0.957 in the
+re-measurement, 1.000–1.012 in go-fft/fft pull 206). `Plan.FFT` 1,080, 1,440,
+1,920, 2,160, 512 and 1,024 and `PlanN` 512×512 are unchanged within the A/A
+control.
+
+v0.55.0 also fixes the coverage of `cascadePass`'s Go pass so that it no longer
+depends on the CI runner's CPU (test only, go-fft#207). Details in
+[`docs/perf-history.md`](https://github.com/go-fft/fft/blob/v0.55.0/docs/perf-history.md).
+
 ### Float32 data with float64 accuracy (`...Mixed`, v0.30.0)
 
 An audio codec holds its samples and coefficients in `float32`, and a float32
